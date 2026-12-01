@@ -53,10 +53,14 @@ smarthome側にも共通ガードがあり、DSPyが具体的な対象を含む�
 
 `command` は `command_list` 内の名前に一致するものだけ返します。一致しない場合は空文字列を返します。
 
-`POST /resolve` は、オフライン最適化と共通の
+`D1_MODEL` を空にした通常経路と、d1＋Qwen 経路での再判定は、オフライン最適化と共通の
 `tools/dspy_common/resolver_program.py` にある単一段 `ResolverProgram` / `ResolveSignature` を使用します。
 これにより、本番と評価で入力フィールド（`utterance` / `command_catalog` / `prompt_version`）および
 出力フィールド（`selected_command` / `selected_args` / `rationale`）が一致します。構成の判断理由は [ADR 0001](../../docs/adr/0001-shared-dspy-resolver.md) に記録しています。
+
+併用時は [README の設定](../../README.md) に従い、同じ `LM_API_BASE` で `/systemone` と `/chat/completions` を提供する llama-swap を指定します。`/healthz` は設定した `d1_model` を返します。各 `/resolve` 応答の `route` は `d1`（d1 単独）、`d1+qwen-args`（引数抽出）、`d1+qwen-recheck`（再判定）、`dspy`（通常経路）のいずれかです。`model` は DSPy に設定したモデルです。
+
+併用経路が見送りを確定した応答には `final_no_match=true` が付き、Go 側もそこで判定を終了します。通信エラーやカタログ外の出力では従来どおりフォールバックします。
 
 ### Request (`POST /resolve-music-intent`)
 
@@ -197,6 +201,7 @@ HTTP client の hook から body が読めない場合は、LiteLLM input callba
 docker build -f tools/dspy-resolver/Dockerfile -t smarthome-dspy-resolver .
 docker run --rm -p 18089:8080 `
   -e MODEL=$env:MODEL `
+  -e D1_MODEL=$env:D1_MODEL `
   -e OPENAI_API_KEY=$env:OPENAI_API_KEY `
   -e LM_API_BASE=$env:LM_API_BASE `
   -e LM_API_KEY=$env:LM_API_KEY `

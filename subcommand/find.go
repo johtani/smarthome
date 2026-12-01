@@ -87,6 +87,9 @@ func (c Commands) Find(ctx context.Context, config Config, text string) (Definit
 			}
 			lastResolverResult = resolved
 			if resolved.Command == "" {
+				if nlr.Path() == "dspy" && resolved.FinalNoMatch {
+					break resolverLoop
+				}
 				continue
 			}
 

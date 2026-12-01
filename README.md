@@ -535,6 +535,8 @@ Docker実行にも対応しています。詳細は [tools/dspy/README.md](./too
 
 `resolver.mode=dspy` で使う外部HTTP resolver の最小実装は [tools/dspy-resolver/README.md](./tools/dspy-resolver/README.md) を参照してください。
 
+コマンド判定を d1＋Qwen にする場合は、resolver 側で `D1_MODEL=d1-2B-GGUF`、`MODEL=openai/qwen3.6-35b-a3b-mtp`、`LM_API_BASE=http://<llama-swap-host>:8080/v1` を設定します。Qwen の成果物をマウントし、`DSPY_PROMPT_VERSION=resolver-v2` を指定してください。d1 が該当なしを選び、その確率が 0.50 未満のときに Qwen が全体を再判定します。引数が必要な場合も Qwen を使用します。`D1_MODEL` を空にすると従来の DSPy 単独経路に戻ります。
+
 Docker Compose での起動例:
 
 ```powershell

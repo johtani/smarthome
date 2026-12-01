@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import dspy
+import httpx
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
@@ -19,6 +20,7 @@ if str(TOOLS_DIR) not in sys.path:
 
 from dspy_common.artifacts import load_artifact
 from dspy_common.catalog import CommandEntry, build_catalog_text, parse_command_list
+from d1_router import select as select_with_d1
 
 from lm_config import build_lm_config
 from otel_config import (
@@ -45,6 +47,9 @@ class ResolveResponse(BaseModel):
     prompt_version: str = ""
     artifact_version: str = ""
     dataset_version: str = ""
+    d1_model: str = ""
+    route: str = ""
+    final_no_match: bool = False
 
 
 class ResolveMusicIntentRequest(BaseModel):
@@ -117,6 +122,7 @@ def parse_bool(value: str) -> bool:
 
 
 MODEL = os.getenv("MODEL", "openai/gpt-4o-mini")
+D1_MODEL = os.getenv("D1_MODEL", "").strip()
 ARTIFACT_DIR = os.getenv("DSPY_ARTIFACT_DIR", "").strip()
 EXPECTED_PROMPT_VERSION = os.getenv("DSPY_PROMPT_VERSION", "").strip()
 ARTIFACT_VERSION = ""
@@ -137,6 +143,8 @@ try:
     lm_conf = build_lm_config()
     MODEL = lm_conf["model"]
     LM_HEALTH = lm_conf["health"]
+    if D1_MODEL and not LM_HEALTH["api_base"]:
+        raise ValueError("D1_MODEL requires LM_API_BASE")
     dspy.configure(lm=dspy.LM(MODEL, **lm_conf["kwargs"]))
     LM_CONFIGURED = True
 except Exception as err:
@@ -198,6 +206,7 @@ def healthz() -> dict:
         )
     return {
         "status": "ok",
+        "d1_model": D1_MODEL,
         "model": MODEL,
         "api_base": LM_HEALTH["api_base"],
         "model_type": LM_HEALTH["model_type"],
@@ -250,11 +259,24 @@ def resolve(req: ResolveRequest) -> ResolveResponse:
         )
 
         try:
-            pred = resolver(
-                utterance=text,
-                command_catalog=command_catalog,
-                prompt_version=prompt_version,
-            )
+            pred = None
+            route = "dspy"
+            if D1_MODEL:
+                key = lm_conf["kwargs"].get("api_key")
+                with httpx.Client(
+                    base_url=LM_HEALTH["api_base"],
+                    headers={"Authorization": f"Bearer {key}"} if key else {},
+                    timeout=30,
+                ) as client:
+                    pred = select_with_d1(client, D1_MODEL, MODEL, text, entries)
+                route = pred.rationale if pred is not None else "d1+qwen-recheck"
+                span.set_attributes({"resolver.d1_model": D1_MODEL, "resolver.route": route})
+            if pred is None:
+                pred = resolver(
+                    utterance=text,
+                    command_catalog=command_catalog,
+                    prompt_version=prompt_version,
+                )
         except Exception as err:
             set_error(span, err)
             raise HTTPException(status_code=503, detail=f"dspy resolve failed: {err}") from err
@@ -262,6 +284,7 @@ def resolve(req: ResolveRequest) -> ResolveResponse:
         command = (getattr(pred, "selected_command", "") or "").strip()
         args = (getattr(pred, "selected_args", "") or "").strip()
         thought = (getattr(pred, "rationale", "") or "").strip()
+        final_no_match = bool(D1_MODEL) and not command
 
         # Safety: only allow commands that exist in the provided catalog.
         allowed = {e.name for e in entries}
@@ -304,6 +327,9 @@ def resolve(req: ResolveRequest) -> ResolveResponse:
             prompt_version=prompt_version,
             artifact_version=ARTIFACT_VERSION,
             dataset_version=DATASET_VERSION,
+            d1_model=D1_MODEL,
+            route=route,
+            final_no_match=final_no_match,
         )
 
 
