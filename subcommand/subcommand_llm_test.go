@@ -241,6 +241,7 @@ func TestCommands_Find_DSPyInvalidArgsFallsBackToLegacy(t *testing.T) {
 	}
 	cmds := Commands{Definitions: []Definition{
 		NewStartMusicCmdDefinition(),
+		NewSearchAndPlayMusicCmdDefinition(),
 		{Name: "light on", Description: "turn on light", Factory: NewDummySubcommand},
 	}}
 
@@ -264,6 +265,13 @@ func TestCommands_Find_DSPyNormalizesStartMusicResolution(t *testing.T) {
 		wantCommand string
 		wantArgs    string
 	}{
+		{
+			name:        "preserves a multi-word track title",
+			input:       "Blue Train をかけて",
+			response:    `{"command":"start music","args":"Blue Train"}`,
+			wantCommand: SearchAndPlayMusicCmd,
+			wantArgs:    "Blue Train",
+		},
 		{
 			name:        "preserves named search args",
 			input:       "B'zの曲をかけて",

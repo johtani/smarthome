@@ -170,6 +170,7 @@ DSPy resolver が未設定または失敗した場合は既存の `legacy`（LLM
   - 例: 「音楽をかけて」「適当に何か流して」
 
 DSPyまたはlegacy LLMが、具体的な対象を含む要求を `start music` と解決した場合、実行前の共通ガードが `search and play` へ補正します。明示的な `start music artist` / `start music genre` は補正対象外です。
+曲名が引数に入っていればそのまま検索語に使います。`mode:random` のように `mode:` で始まるトークンを含む引数は、`start music` の引数検証で拒否します。
 
 DSPyシグネチャや選択ルールを変更したときは、トレースと評価データでバージョンを識別できるよう `resolver.prompt_version` も更新してください。
 
