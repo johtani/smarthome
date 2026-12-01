@@ -51,8 +51,14 @@ func normalizeMusicResolution(input string, resolved llm.ResolvedCommand) llm.Re
 		return resolved
 	}
 
-	resolved.Command = SearchAndPlayMusicCmd
 	args := strings.TrimSpace(resolved.Args)
+	for _, token := range strings.Fields(args) {
+		if strings.HasPrefix(token, "mode:") {
+			// Keep the original command so its validator rejects the invalid prefix.
+			return resolved
+		}
+	}
+	resolved.Command = SearchAndPlayMusicCmd
 	if args == "" || args == "artist" || args == "genre" {
 		resolved.Args = strings.TrimSpace(input)
 	} else {
