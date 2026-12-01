@@ -14,6 +14,31 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
 
+func TestCommandsFindFinalNoMatch(t *testing.T) {
+	for _, final := range []bool{true, false} {
+		dspy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_ = json.NewEncoder(w).Encode(llm.ResolvedCommand{FinalNoMatch: final})
+		}))
+		legacy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if final {
+				t.Error("unexpected legacy call after final no-match")
+			}
+			_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"{\"command\":\"light on\"}"}}]}`))
+		}))
+		config := Config{
+			LLM:      llm.Config{Endpoint: legacy.URL, Model: "test"},
+			Resolver: ResolverConfig{Mode: ResolverModeDSPy, DSPyEndpoint: dspy.URL},
+		}
+		cmds := Commands{Definitions: []Definition{{Name: "light on", Factory: NewDummySubcommand}}}
+		def, _, _, err := cmds.Find(t.Context(), config, "サンプルの発話")
+		dspy.Close()
+		legacy.Close()
+		if final && err == nil || !final && (err != nil || def.Name != "light on") {
+			t.Fatalf("final=%v: command=%q, err=%v", final, def.Name, err)
+		}
+	}
+}
+
 func TestCommandsFindTracing_ExactMatch(t *testing.T) {
 	exporter := tracetest.NewInMemoryExporter()
 	tp := sdktrace.NewTracerProvider(

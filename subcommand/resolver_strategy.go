@@ -143,6 +143,7 @@ func (r dspyResolver) Resolve(ctx context.Context, text string, commandList stri
 	// Compatibility payload metadata is model-generated and therefore not a
 	// trusted source of resolver identity or artifact versions.
 	resolved.Model = ""
+	resolved.FinalNoMatch = false
 	resolved.PromptVersion = promptVersion
 	resolved.ArtifactVersion = ""
 	resolved.DatasetVersion = ""

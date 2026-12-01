@@ -6,6 +6,7 @@ services:
     container_name: smarthome-dspy-resolver
     environment:
       - MODEL=${MODEL:-openai/gpt-4o-mini}
+      - D1_MODEL=${D1_MODEL:-}
       - OPENAI_API_KEY
       - LM_API_BASE=${LM_API_BASE:-}
       - LM_API_KEY=${LM_API_KEY:-}

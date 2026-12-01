@@ -65,6 +65,7 @@ func NewClient(config Config) *Client {
 
 // ResolvedCommand represents the result of LLM resolution.
 type ResolvedCommand struct {
+	FinalNoMatch    bool   `json:"final_no_match,omitempty"`
 	Command         string `json:"command"`
 	Args            string `json:"args"`
 	Thought         string `json:"thought"`

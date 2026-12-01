@@ -137,3 +137,34 @@ def test_resolve_response_includes_model_and_version_metadata():
     assert response.prompt_version == "prompt-v2"
     assert response.artifact_version == "artifact-v3"
     assert response.dataset_version == "dataset-v4"
+
+
+@pytest.mark.parametrize("d1_model,route", [("", "dspy"), ("d1", "d1+qwen-recheck")])
+@pytest.mark.parametrize("prediction", ["", "missing"])
+def test_http_recheck_preserves_catalog_guard(monkeypatch, d1_model, route, prediction):
+    from types import SimpleNamespace
+    import app
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setattr(app, "D1_MODEL", d1_model)
+    monkeypatch.setattr(app, "LM_CONFIGURED", True)
+    monkeypatch.setattr(app, "LM_HEALTH", dict(app.LM_HEALTH, api_base="http://test/v1"))
+    monkeypatch.setattr(app, "lm_conf", {"kwargs": {}})
+    calls = []
+
+    def select(_client, model, _qwen, text, entries):
+        calls.append((model, text, entries[0].name))
+        return None
+
+    monkeypatch.setattr(app, "select_with_d1", select)
+    monkeypatch.setattr(app, "resolver", lambda **_: SimpleNamespace(
+        selected_command=prediction, selected_args="bad", rationale="test",
+    ))
+    with app.dspy.context(lm=object()), TestClient(app.app) as client:
+        response = client.post("/resolve", json={"text": "sample", "command_list": COMMAND_LIST_NO_ARGS})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["command"] == body["args"] == ""
+    assert body["route"] == route
+    assert body["final_no_match"] == bool(d1_model and prediction == "")
+    assert calls == ([("d1", "sample", "light on")] if d1_model else [])
