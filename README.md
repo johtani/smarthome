@@ -105,6 +105,8 @@ WARN macro skipped: name already registered macro_name=help
 
 `device_id` や `scene_id` には `$LightDeviceID`、`$LightSceneID`、`$AirConditionerID` のように `config.json` の値を参照できます。
 
+付属の `light off` マクロは `$LightAllOffSceneID` で指定したシーンを実行します。`smarthome scene list` で消灯用シーンのIDを確認し、`config.json` の `switchbot.light_all_off_scene_id` に設定してください。
+
 
 ### SlackのSocket Mode
 

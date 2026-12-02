@@ -95,6 +95,8 @@ func resolveParam(value string, config Config) string {
 		return config.Switchbot.LightDeviceID
 	case "$LightSceneID":
 		return config.Switchbot.LightSceneID
+	case "$LightAllOffSceneID":
+		return config.Switchbot.LightAllOffSceneID
 	case "$AirConditionerID":
 		return config.Switchbot.AirConditionerID
 	default:
