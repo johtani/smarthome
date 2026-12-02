@@ -18,10 +18,11 @@ import (
 type Config struct {
 	Token string `json:"token"`
 	// #nosec G117
-	Secret           string `json:"secret"`
-	LightDeviceID    string `json:"light_device_id"`
-	LightSceneID     string `json:"light_scene_id"`
-	AirConditionerID string `json:"air_conditioner_id"`
+	Secret             string `json:"secret"`
+	LightDeviceID      string `json:"light_device_id"`
+	LightSceneID       string `json:"light_scene_id"`
+	LightAllOffSceneID string `json:"light_all_off_scene_id"`
+	AirConditionerID   string `json:"air_conditioner_id"`
 }
 
 // Validate validates the SwitchBot configuration.

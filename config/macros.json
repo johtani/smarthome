@@ -35,7 +35,7 @@
     "description": "Light off via SwitchBot",
     "ignore_error": true,
     "actions": [
-      {"type": "switchbot_send_command", "params": {"device_id": "$LightDeviceID", "command": "turn_off"}}
+      {"type": "switchbot_execute_scene", "params": {"scene_id": "$LightAllOffSceneID"}}
     ]
   },
   {

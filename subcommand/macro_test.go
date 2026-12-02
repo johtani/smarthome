@@ -125,9 +125,10 @@ func TestNewMacroDefinition_BuildFailureReturnsExplicitError(t *testing.T) {
 func TestResolveParam(t *testing.T) {
 	config := Config{
 		Switchbot: switchbot.Config{
-			LightDeviceID:    "device-123",
-			LightSceneID:     "scene-456",
-			AirConditionerID: "ac-789",
+			LightDeviceID:      "device-123",
+			LightSceneID:       "scene-456",
+			LightAllOffSceneID: "scene-all-off",
+			AirConditionerID:   "ac-789",
 		},
 	}
 
@@ -137,6 +138,7 @@ func TestResolveParam(t *testing.T) {
 	}{
 		{"$LightDeviceID", "device-123"},
 		{"$LightSceneID", "scene-456"},
+		{"$LightAllOffSceneID", "scene-all-off"},
 		{"$AirConditionerID", "ac-789"},
 		{"literal-value", "literal-value"},
 		{"$UnknownRef", "$UnknownRef"},
