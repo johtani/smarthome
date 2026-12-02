@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/johtani/smarthome/internal/resolver"
@@ -95,6 +96,9 @@ func (a SearchAndPlayAction) Run(ctx context.Context, query string) (message str
 	types := searchQuery.TypeArray()
 
 	if intent, path, ok := a.resolveMusicIntent(ctx, originalKeyword); ok {
+		if names := intent.genreOnlyNames(a.c.config.SearchAliases); len(names) > 0 && slices.Contains(types, genre) {
+			return a.playRequestedGenre(ctx, query, intent, names, searchQuery.Limit)
+		}
 		strictKeywords := intent.StrictKeywords()
 		if len(strictKeywords) > 0 {
 			strictExpression := buildSearchExpressionAND(strictKeywords, types)
@@ -210,10 +214,48 @@ func (a SearchAndPlayAction) shouldSuggestCandidates(intent MusicIntent, result 
 	return intent.Ambiguous && result != nil && totalSearchResultCount(result) > 0
 }
 
+func (a SearchAndPlayAction) playRequestedGenre(ctx context.Context, query string, intent MusicIntent, names []string, limit int) (string, error) {
+	clauses := make([]string, 0, len(names))
+	for _, name := range names {
+		clauses = append(clauses, fmt.Sprintf("genre is \"%s\"", escapeExpressionValue(name)))
+	}
+	result, err := a.c.SearchByExpression(ctx, strings.Join(clauses, " or "), []SearchType{genre}, limit)
+	status := "search_error"
+	defer func() {
+		resolver.RecordExecution(ctx, resolver.ExecutionRecord{
+			ExecutionStatus:  status,
+			ResolvedCommand:  "search and play",
+			ResolvedArgs:     query,
+			ResolverPathHint: "music_intent_genre",
+		})
+	}()
+	if err != nil {
+		return "", err
+	}
+	genres := &SearchResult{Genres: result.Genres}
+	status = "candidate_only"
+	if len(genres.Genres.Items) == 0 {
+		return "No matching genre: " + strings.Join(names, ", "), nil
+	}
+	item := genres.Genres.Items[0]
+	exactMatch := len(names) == 1 && genres.Genres.Total == 1 && strings.EqualFold(item.Name, names[0])
+	confident := intent.Confidence > 0 && intent.Confidence >= a.musicIntentConfidenceThreshold
+	if !exactMatch || intent.Ambiguous || !confident {
+		return buildCandidateMessage(genres, intent), nil
+	}
+	msg, err := a.playAndBuildMessage(ctx, genres, item.Name)
+	if err != nil {
+		status = "playback_error"
+		return "", err
+	}
+	status = "success_music_intent_genre"
+	return msg, nil
+}
+
 func buildCandidateMessage(result *SearchResult, intent MusicIntent) string {
 	msg := []string{"Search Results...", "Candidate results only (no autoplay)."}
 	if intent.Confidence > 0 {
-		msg = append(msg, fmt.Sprintf("Reason: low confidence (%.2f)", intent.Confidence))
+		msg = append(msg, fmt.Sprintf("Confidence: %.2f", intent.Confidence))
 	}
 	if strings.TrimSpace(intent.Reason) != "" {
 		msg = append(msg, "Resolver note: "+intent.Reason)
@@ -275,7 +317,7 @@ func (a SearchAndPlayAction) playAndBuildMessage(ctx context.Context, result *Se
 	}
 
 	if len(result.Genres.Items) > 0 {
-		err := a.c.AddItem2QueueAndPlay(ctx, "", fmt.Sprintf("genre is \"%s\"", genreKeyword))
+		err := a.c.AddItem2QueueAndPlay(ctx, "", fmt.Sprintf("genre is \"%s\"", escapeExpressionValue(genreKeyword)))
 		if err != nil {
 			return "", fmt.Errorf("error calling AddItem2QueueAndPlay with expression\n %v", err)
 		}

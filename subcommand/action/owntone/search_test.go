@@ -742,12 +742,13 @@ func TestSearchAndPlayAction_Run_LowConfidenceShowsCandidatesWithoutPlaying(t *t
 
 func TestSearchAndPlayAction_Run_StrictGenreUsesIntentGenreForPlayback(t *testing.T) {
 	var addExpression string
+	var addCalls int
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/search", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("expression") != "" {
+		if r.URL.Query().Get("expression") == `genre is "rock"` && r.URL.Query().Get("type") == "genre" {
 			w.WriteHeader(http.StatusOK)
 			_, _ = io.WriteString(w, `{
-  "tracks": {"items": [], "total": 0, "offset": 0, "limit": 5},
+  "tracks": {"items": [{"title":"unrelated","uri":"library:track:1"}], "total": 1},
   "artists": {"items": [], "total": 0, "offset": 0, "limit": 5},
   "albums": {"items": [], "total": 0, "offset": 0, "limit": 5},
   "genres": {"items": [{"name":"Rock","track_count":10}], "total": 1, "offset": 0, "limit": 5},
@@ -762,6 +763,10 @@ func TestSearchAndPlayAction_Run_StrictGenreUsesIntentGenreForPlayback(t *testin
 		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("/api/queue/items/add", func(w http.ResponseWriter, r *http.Request) {
+		addCalls++
+		if r.URL.Query().Get("uris") != "" || r.URL.Query().Get("playback") != "start" {
+			t.Errorf("unexpected queue request: %v", r.URL.Query())
+		}
 		addExpression = r.URL.Query().Get("expression")
 		w.WriteHeader(http.StatusOK)
 	})
@@ -786,8 +791,41 @@ func TestSearchAndPlayAction_Run_StrictGenreUsesIntentGenreForPlayback(t *testin
 	if err != nil {
 		t.Fatalf("Run() error = %v", err)
 	}
-	if addExpression != `genre is "rock"` {
-		t.Fatalf("expression = %q, want %q", addExpression, `genre is "rock"`)
+	if addCalls != 1 || addExpression != `genre is "Rock"` {
+		t.Fatalf("queue additions = %d, expression = %q", addCalls, addExpression)
+	}
+}
+
+func TestGenreSearchKeepsQueue(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		intent    MusicIntent
+		response  string
+		threshold float64
+		want      string
+	}{
+		{"missing", MusicIntent{GenreCandidates: []string{"Rock"}}, emptySearchJSONResponse(), .75, "No matching genre"},
+		{"ambiguous", MusicIntent{GenreCandidates: []string{"Rock"}, Ambiguous: true, Confidence: .95}, `{"genres":{"total":1,"items":[{"name":"Rock"}]}}`, .75, "Candidate results only"},
+		{"low confidence", MusicIntent{GenreCandidates: []string{"Rock"}, Confidence: .4}, `{"genres":{"total":1,"items":[{"name":"Rock"}]}}`, .75, "Candidate results only"},
+		{"zero confidence", MusicIntent{GenreCandidates: []string{"Rock"}, Confidence: 0}, `{"genres":{"total":1,"items":[{"name":"Rock"}]}}`, 0, "Candidate results only"},
+		{"multiple interpretations", MusicIntent{GenreCandidates: []string{"Rock", "Pop"}, Confidence: .95}, `{"genres":{"total":1,"items":[{"name":"Rock"}]}}`, .75, "Candidate results only"},
+		{"different registered genre", MusicIntent{GenreCandidates: []string{"Rock"}, Confidence: .95}, `{"genres":{"total":1,"items":[{"name":"Hard Rock"}]}}`, .75, "Candidate results only"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/api/search" || r.URL.Query().Get("type") != "genre" {
+					t.Errorf("unexpected request: %v", r.URL)
+				}
+				_, _ = io.WriteString(w, tc.response)
+			}))
+			defer server.Close()
+
+			a := NewSearchAndPlayAction(NewClient(Config{URL: server.URL}), WithMusicIntentResolver(fakeMusicIntentResolver{intent: tc.intent}), WithMusicIntentConfidenceThreshold(tc.threshold))
+			got, err := a.Run(t.Context(), "rock")
+			if err != nil || !strings.Contains(got, tc.want) {
+				t.Fatalf("Run = %q, %v; want %q", got, err, tc.want)
+			}
+		})
 	}
 }
 

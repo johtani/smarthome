@@ -68,13 +68,20 @@ class ResolveMusicIntentResponse(BaseModel):
 
 
 class ResolveMusicIntentSignature(dspy.Signature):
+    """Identify the requested music target. For an explicit genre alone (e.g. テクノ),
+    return the genre (Techno), leaving artist, track and required terms empty.
+    The listener delegates track selection within that genre. Many matching songs
+    do not make the request ambiguous. Mark ambiguity for competing interpretations
+    of the requested target.
+    """
+
     utterance = dspy.InputField(desc="User input text for music search/play request")
     artist_candidates = dspy.OutputField(desc="Comma separated artist candidates")
     track_candidates = dspy.OutputField(desc="Comma separated track candidates")
     genre_candidates = dspy.OutputField(desc="Comma separated genre candidates")
     must_terms = dspy.OutputField(desc="Comma separated required terms")
     confidence = dspy.OutputField(desc="Confidence score between 0.0 and 1.0")
-    ambiguous = dspy.OutputField(desc="true if multiple top candidates remain and autoplay should be avoided")
+    ambiguous = dspy.OutputField(desc="true if competing interpretations of the requested target make autoplay uncertain")
     reason = dspy.OutputField(desc="Short explanation")
 
 
