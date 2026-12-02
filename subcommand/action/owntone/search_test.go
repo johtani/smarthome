@@ -798,16 +798,18 @@ func TestSearchAndPlayAction_Run_StrictGenreUsesIntentGenreForPlayback(t *testin
 
 func TestGenreSearchKeepsQueue(t *testing.T) {
 	for _, tc := range []struct {
-		name     string
-		intent   MusicIntent
-		response string
-		want     string
+		name      string
+		intent    MusicIntent
+		response  string
+		threshold float64
+		want      string
 	}{
-		{"missing", MusicIntent{GenreCandidates: []string{"Rock"}}, emptySearchJSONResponse(), "No matching genre"},
-		{"ambiguous", MusicIntent{GenreCandidates: []string{"Rock"}, Ambiguous: true, Confidence: .95}, `{"genres":{"total":1,"items":[{"name":"Rock"}]}}`, "Candidate results only"},
-		{"low confidence", MusicIntent{GenreCandidates: []string{"Rock"}, Confidence: .4}, `{"genres":{"total":1,"items":[{"name":"Rock"}]}}`, "Candidate results only"},
-		{"multiple interpretations", MusicIntent{GenreCandidates: []string{"Rock", "Pop"}}, `{"genres":{"total":1,"items":[{"name":"Rock"}]}}`, "Candidate results only"},
-		{"different registered genre", MusicIntent{GenreCandidates: []string{"Rock"}}, `{"genres":{"total":1,"items":[{"name":"Hard Rock"}]}}`, "Candidate results only"},
+		{"missing", MusicIntent{GenreCandidates: []string{"Rock"}}, emptySearchJSONResponse(), .75, "No matching genre"},
+		{"ambiguous", MusicIntent{GenreCandidates: []string{"Rock"}, Ambiguous: true, Confidence: .95}, `{"genres":{"total":1,"items":[{"name":"Rock"}]}}`, .75, "Candidate results only"},
+		{"low confidence", MusicIntent{GenreCandidates: []string{"Rock"}, Confidence: .4}, `{"genres":{"total":1,"items":[{"name":"Rock"}]}}`, .75, "Candidate results only"},
+		{"zero confidence", MusicIntent{GenreCandidates: []string{"Rock"}, Confidence: 0}, `{"genres":{"total":1,"items":[{"name":"Rock"}]}}`, 0, "Candidate results only"},
+		{"multiple interpretations", MusicIntent{GenreCandidates: []string{"Rock", "Pop"}, Confidence: .95}, `{"genres":{"total":1,"items":[{"name":"Rock"}]}}`, .75, "Candidate results only"},
+		{"different registered genre", MusicIntent{GenreCandidates: []string{"Rock"}, Confidence: .95}, `{"genres":{"total":1,"items":[{"name":"Hard Rock"}]}}`, .75, "Candidate results only"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -817,7 +819,8 @@ func TestGenreSearchKeepsQueue(t *testing.T) {
 				_, _ = io.WriteString(w, tc.response)
 			}))
 			defer server.Close()
-			a := NewSearchAndPlayAction(NewClient(Config{URL: server.URL}), WithMusicIntentResolver(fakeMusicIntentResolver{intent: tc.intent}))
+
+			a := NewSearchAndPlayAction(NewClient(Config{URL: server.URL}), WithMusicIntentResolver(fakeMusicIntentResolver{intent: tc.intent}), WithMusicIntentConfidenceThreshold(tc.threshold))
 			got, err := a.Run(t.Context(), "rock")
 			if err != nil || !strings.Contains(got, tc.want) {
 				t.Fatalf("Run = %q, %v; want %q", got, err, tc.want)

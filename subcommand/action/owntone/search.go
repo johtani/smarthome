@@ -238,7 +238,9 @@ func (a SearchAndPlayAction) playRequestedGenre(ctx context.Context, query strin
 		return "No matching genre: " + strings.Join(names, ", "), nil
 	}
 	item := genres.Genres.Items[0]
-	if len(names) != 1 || genres.Genres.Total != 1 || !strings.EqualFold(item.Name, names[0]) || a.shouldSuggestCandidates(intent, genres) {
+	exactMatch := len(names) == 1 && genres.Genres.Total == 1 && strings.EqualFold(item.Name, names[0])
+	confident := intent.Confidence > 0 && intent.Confidence >= a.musicIntentConfidenceThreshold
+	if !exactMatch || intent.Ambiguous || !confident {
 		return buildCandidateMessage(genres, intent), nil
 	}
 	msg, err := a.playAndBuildMessage(ctx, genres, item.Name)
