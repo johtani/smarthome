@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"path"
 	"strings"
 	"time"
 
@@ -63,6 +65,44 @@ func (r dspyResolver) Path() string {
 
 func (r dspyResolver) Prefix() string {
 	return "DSPy"
+}
+
+func (r dspyResolver) healthModels(ctx context.Context) []string {
+	endpoint, err := url.Parse(r.endpoint)
+	if err != nil {
+		return nil
+	}
+	endpoint.Path = path.Join(path.Dir(strings.TrimRight(endpoint.Path, "/")), "healthz")
+	endpoint.RawPath, endpoint.RawQuery, endpoint.Fragment = "", "", ""
+	endpoint.ForceQuery = false
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint.String(), nil)
+	if err != nil {
+		return nil
+	}
+	resp, err := r.httpClient.Do(req)
+	if err != nil {
+		return nil
+	}
+	defer func() {
+		_ = resp.Body.Close()
+	}()
+	if resp.StatusCode != http.StatusOK {
+		return nil
+	}
+	var health struct {
+		D1Model string `json:"d1_model"`
+		Model   string `json:"model"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 64*1024)).Decode(&health); err != nil {
+		return nil
+	}
+	var models []string
+	for _, name := range []string{health.D1Model, health.Model} {
+		if model := strings.TrimSpace(name); model != "" {
+			models = append(models, model)
+		}
+	}
+	return models
 }
 
 func (r dspyResolver) Resolve(ctx context.Context, text string, commandList string, promptVersion string) (llm.ResolvedCommand, error) {
