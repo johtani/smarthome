@@ -4,7 +4,6 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY internal ./internal
 COPY subcommand ./subcommand
-COPY server/cron/influxdb ./server/cron/influxdb
 COPY tools/resolver-catalog ./tools/resolver-catalog
 RUN CGO_ENABLED=0 go build -o /out/resolver-catalog ./tools/resolver-catalog
 

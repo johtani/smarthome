@@ -94,9 +94,6 @@ func TestConfig_OverrideWithEnv(t *testing.T) {
 	_ = os.Setenv("SMARTHOME_OWNTONE_EXTERNAL_SEARCH_INDEX", "env-index")
 	_ = os.Setenv("SMARTHOME_OWNTONE_EXTERNAL_SEARCH_TEMPLATE_ID", "env-template")
 	_ = os.Setenv("SMARTHOME_OWNTONE_EXTERNAL_SEARCH_TIMEOUT_SECONDS", "7")
-	_ = os.Setenv("SMARTHOME_INFLUXDB_TOKEN", "env-influx-token")
-	_ = os.Setenv("SMARTHOME_INFLUXDB_URL", "http://env-influx-url")
-	_ = os.Setenv("SMARTHOME_INFLUXDB_BUCKET", "env-bucket")
 	defer func() {
 		_ = os.Unsetenv("SMARTHOME_OWNTONE_URL")
 		_ = os.Unsetenv("SMARTHOME_SWITCHBOT_TOKEN")
@@ -116,9 +113,6 @@ func TestConfig_OverrideWithEnv(t *testing.T) {
 		_ = os.Unsetenv("SMARTHOME_OWNTONE_EXTERNAL_SEARCH_INDEX")
 		_ = os.Unsetenv("SMARTHOME_OWNTONE_EXTERNAL_SEARCH_TEMPLATE_ID")
 		_ = os.Unsetenv("SMARTHOME_OWNTONE_EXTERNAL_SEARCH_TIMEOUT_SECONDS")
-		_ = os.Unsetenv("SMARTHOME_INFLUXDB_TOKEN")
-		_ = os.Unsetenv("SMARTHOME_INFLUXDB_URL")
-		_ = os.Unsetenv("SMARTHOME_INFLUXDB_BUCKET")
 	}()
 
 	config.overrideWithEnv()
@@ -180,15 +174,6 @@ func TestConfig_OverrideWithEnv(t *testing.T) {
 	if config.Owntone.ExternalSearch.TimeoutSeconds != 7 {
 		t.Errorf("expected external timeout 7, got %d", config.Owntone.ExternalSearch.TimeoutSeconds)
 	}
-	if config.Influxdb.Token != "env-influx-token" {
-		t.Errorf("expected env-influx-token, got %s", config.Influxdb.Token)
-	}
-	if config.Influxdb.URL != "http://env-influx-url" {
-		t.Errorf("expected http://env-influx-url, got %s", config.Influxdb.URL)
-	}
-	if config.Influxdb.Bucket != "env-bucket" {
-		t.Errorf("expected env-bucket, got %s", config.Influxdb.Bucket)
-	}
 }
 
 func TestLoadConfigWithPath_JSONErrors(t *testing.T) {
@@ -247,8 +232,7 @@ func TestLoadConfigWithPath(t *testing.T) {
 		"Owntone": {"url": "http://localhost:8000"},
 		"Switchbot": {"token": "token", "secret": "secret"},
 		"Yamaha": {"url": "http://localhost:8080"},
-		"LLM": {"endpoint": "http://localhost:8081", "model": "gpt-4o"},
-		"Influxdb": {"url": "http://localhost:8086", "token": "token", "bucket": "bucket", "org": "org"}
+		"LLM": {"endpoint": "http://localhost:8081", "model": "gpt-4o"}
 	}`
 	tmpfile, err := os.CreateTemp("", "config_test.json")
 	if err != nil {
@@ -292,8 +276,7 @@ func TestLoadConfigWithPath_OwntoneThresholdExplicitlySet(t *testing.T) {
 		"Owntone": {"url": "http://localhost:8000", "music_intent_confidence_threshold": 0},
 		"Switchbot": {"token": "token", "secret": "secret"},
 		"Yamaha": {"url": "http://localhost:8080"},
-		"LLM": {"endpoint": "http://localhost:8081", "model": "gpt-4o"},
-		"Influxdb": {"url": "http://localhost:8086", "token": "token", "bucket": "bucket", "org": "org"}
+		"LLM": {"endpoint": "http://localhost:8081", "model": "gpt-4o"}
 	}`
 	tmpfile, err := os.CreateTemp("", "config_test_threshold.json")
 	if err != nil {
@@ -328,8 +311,7 @@ func TestLoadConfigWithPath_LLMDisabled(t *testing.T) {
 		"Owntone": {"url": "http://localhost:8000"},
 		"Switchbot": {"token": "token", "secret": "secret"},
 		"Yamaha": {"url": "http://localhost:8080"},
-		"LLM": {},
-		"Influxdb": {"url": "http://localhost:8086", "token": "token", "bucket": "bucket", "org": "org"}
+		"LLM": {}
 	}`
 	tmpfile, err := os.CreateTemp("", "config_test_no_llm.json")
 	if err != nil {
@@ -356,6 +338,44 @@ func TestLoadConfigWithPath_LLMDisabled(t *testing.T) {
 	}
 	if config.LLM.Model != "" {
 		t.Errorf("expected empty llm model, got %s", config.LLM.Model)
+	}
+}
+
+func TestLoadConfigWithPath_IgnoresLegacyInfluxdb(t *testing.T) {
+	t.Setenv("SMARTHOME_INFLUXDB_TOKEN", "legacy-token")
+	t.Setenv("SMARTHOME_INFLUXDB_URL", "http://localhost:8086")
+	t.Setenv("SMARTHOME_INFLUXDB_BUCKET", "legacy-bucket")
+	t.Setenv("SMARTHOME_INFLUXDB_ORG", "legacy-org")
+	t.Setenv("SMARTHOME_INFLUXDB_MEASUREMENT", "temperature")
+
+	content := `{
+		"Owntone": {"url": "http://localhost:8000"},
+		"Switchbot": {"token": "token", "secret": "secret"},
+		"Yamaha": {"url": "http://localhost:8080"},
+		"LLM": {"endpoint": "http://localhost:8081", "model": "gpt-4o"},
+		"Influxdb": {"url": "http://localhost:8086", "token": "token", "bucket": "bucket", "org": "org"}
+	}`
+	tmpfile, err := os.CreateTemp("", "config_test_legacy_influxdb.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		_ = os.Remove(tmpfile.Name())
+	}()
+
+	if _, err := tmpfile.Write([]byte(content)); err != nil {
+		t.Fatal(err)
+	}
+	if err := tmpfile.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	config, err := LoadConfigWithPath(tmpfile.Name())
+	if err != nil {
+		t.Fatalf("LoadConfigWithPath should ignore legacy Influxdb config, got error: %v", err)
+	}
+	if config.Owntone.URL != "http://localhost:8000" {
+		t.Errorf("expected http://localhost:8000, got %s", config.Owntone.URL)
 	}
 }
 

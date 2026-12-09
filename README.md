@@ -36,11 +36,8 @@ smarthome -config-dir /path/to/config
   * dspy_endpoint : `mode=dspy` で使用する外部DSPy resolverのHTTPエンドポイント
   * dspy_timeout_seconds : 外部DSPy resolver呼び出しのタイムアウト秒
 * yamaha.url : 例："http://IPアドレス"
-* influxdb
-  * url : 例: "http://IPアドレス:ポート"
-  * bucket : 例："バケット名"
 
-> **注意**: トークン・シークレット等の秘匿情報（`switchbot.token`, `switchbot.secret`, `llm.api_key`, `influxdb.token`）は設定ファイルへの記載を非推奨とします。
+> **注意**: トークン・シークレット等の秘匿情報（`switchbot.token`, `switchbot.secret`, `llm.api_key`）は設定ファイルへの記載を非推奨とします。
 > 後述の「[環境変数によるシークレットの上書き](#環境変数によるシークレットの上書き)」を使って設定してください。
 
 `llm.endpoint` と `llm.model` は自然言語解決を使う場合のみ設定してください。両方未設定の場合はLLM機能を無効化し、既存のコマンド一致/あいまい一致のみで動作します。
@@ -148,7 +145,6 @@ Subcommand名をもとに、以下のようにSlash Command名として登録す
 | `SMARTHOME_RESOLVER_PROMPT_VERSION` | `config.json` の `resolver.prompt_version` |
 | `SMARTHOME_RESOLVER_DSPY_ENDPOINT` | `config.json` の `resolver.dspy_endpoint` |
 | `SMARTHOME_RESOLVER_DSPY_TIMEOUT_SECONDS` | `config.json` の `resolver.dspy_timeout_seconds` |
-| `SMARTHOME_INFLUXDB_TOKEN` | `config.json` の `influxdb.token` |
 | `SMARTHOME_SLACK_APP_TOKEN` | `slack.json` の `app_token` |
 | `SMARTHOME_SLACK_BOT_TOKEN` | `slack.json` の `bot_token` |
 
@@ -190,7 +186,7 @@ Bitwarden Secrets Manager
         ↓ (SMARTHOME_* を環境変数として展開)
     smarthome server
         ↓ (環境変数オーバーライドで各クライアントに設定)
-    SwitchBot / Slack / LLM / InfluxDB ...
+    SwitchBot / Slack / LLM ...
 ```
 
 #### 設定手順
@@ -232,7 +228,7 @@ Bitwarden Secrets Manager
 
 ### 設定の動的読み込み (Hot Reload)
 
-アプリケーション（Slackボット、MCPサーバー、Cronジョブ）の実行中に、設定ファイル（`config.json`、`macros.json`）を編集して反映させることができます。
+アプリケーション（Slackボット、MCPサーバー）の実行中に、設定ファイル（`config.json`、`macros.json`）を編集して反映させることができます。
 UNIX系環境では、以下のコマンドを実行して `SIGHUP` シグナルを送信することで再読み込みが行われます。
 
 ```bash
@@ -290,12 +286,6 @@ smarthome start meeting
 `help` コマンドはコミット番号の次の行に `LLM model:` を表示します。通常は `llm.model` の有効な設定値を表示します。DSPy の場合は `/healthz` が返すモデル名を表示し、d1 を併用していれば先頭に追加します。DSPy に問い合わせできない場合はその旨と、設定されていればフォールバック先のモデル名を表示します。
 
 組み込みのサブコマンドのほか、`macros.json` に定義したマクロもサブコマンドとして使用できます。
-
-## 定期実行処理
-
-Switchbotの温湿度計のデータを取得し、10分おきにInfluxDBに保存します。
-`-server` はジョブの登録とスケジューラーの開始後にSlackボットを起動します。cronの初期化に失敗した場合は原因を表示して終了します。
-対象となる機器は[record-temperature.go](https://github.com/johtani/smarthome/blob/master/server/cron/record-temperature.go#L11)で指定しています。
 
 ## OpenTelemetry
 

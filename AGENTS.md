@@ -65,7 +65,6 @@ For Python changes, follow the [CI workflow](.github/workflows/build.yml). The `
   - `SMARTHOME_SWITCHBOT_TOKEN`
   - `SMARTHOME_SWITCHBOT_SECRET`
   - `SMARTHOME_LLM_API_KEY`
-  - `SMARTHOME_INFLUXDB_TOKEN`
   - `SMARTHOME_SLACK_APP_TOKEN`
   - `SMARTHOME_SLACK_BOT_TOKEN`
 - Treat `config/*.sample` as templates only; keep examples safe and generic.

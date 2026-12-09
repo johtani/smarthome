@@ -8,7 +8,6 @@
 - CLI: サブコマンドを受け付けて家電操作を実行
 - Slack Server (`-server`): Slack メンション/Slash Command からサブコマンドを実行
 - MCP Server (`-mcp`): MCP ツールとしてサブコマンドを公開
-- Cron: 温湿度データを定期収集して InfluxDB に保存
 
 ## ディレクトリ責務
 
@@ -17,7 +16,6 @@
 - `subcommand/action/`: 外部APIごとの具体アクション実装
 - `server/slack/`: Slack 連携
 - `server/mcp/`: MCP 連携
-- `server/cron/`: 定期実行処理
 - `internal/`: 共通内部実装（例: OpenTelemetry）
 - `config/`: 設定ファイルサンプル
 
