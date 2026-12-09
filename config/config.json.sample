@@ -37,11 +37,5 @@
     "prompt_version": "",
     "dspy_endpoint": "",
     "dspy_timeout_seconds": 5
-  },
-  "influxdb": {
-    "url": "",
-    "bucket": "",
-    "org": "personal",
-    "measurement": "temperature"
   }
 }

@@ -14,11 +14,9 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/go-co-op/gocron/v2"
 	"github.com/johtani/smarthome/internal/configstore"
 	"github.com/johtani/smarthome/internal/otel"
 	"github.com/johtani/smarthome/internal/resolver"
-	"github.com/johtani/smarthome/server/cron"
 	"github.com/johtani/smarthome/server/mcp"
 	"github.com/johtani/smarthome/server/slack"
 	"github.com/johtani/smarthome/subcommand"
@@ -100,25 +98,12 @@ func run() error {
 	case serverFlag:
 		_, _ = fmt.Fprintf(os.Stdout, "%v\n", os.Getpid())
 
-		return runServer(configStore, cron.Start, slack.Run)
+		return slack.Run(configStore)
 	case mcpFlag:
 		return mcp.Run(configStore)
 	default:
 		return runCmd(ctx, configStore, flag.Args())
 	}
-}
-
-func runServer(store *configstore.Store, startCron func(*configstore.Store) (gocron.Scheduler, error), runSlack func(*configstore.Store) error) error {
-	scheduler, err := startCron(store)
-	if err != nil {
-		return fmt.Errorf("cron起動失敗: %w", err)
-	}
-	defer func() {
-		if err := scheduler.Shutdown(); err != nil {
-			slog.Error("cron停止失敗", "error", err)
-		}
-	}()
-	return runSlack(store)
 }
 
 func logLLMDisabled(config subcommand.Config) {

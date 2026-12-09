@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/johtani/smarthome/server/cron/influxdb"
 	"github.com/johtani/smarthome/subcommand/action/llm"
 	"github.com/johtani/smarthome/subcommand/action/owntone"
 	"github.com/johtani/smarthome/subcommand/action/switchbot"
@@ -24,7 +23,6 @@ type Config struct {
 	Yamaha    yamaha.Config    `json:"Yamaha"`
 	LLM       llm.Config       `json:"LLM"`
 	Resolver  ResolverConfig   `json:"Resolver"`
-	Influxdb  influxdb.Config  `json:"Influxdb"`
 	Commands  Commands
 }
 
@@ -216,26 +214,6 @@ func (c *Config) overrideWithEnv() {
 		if i, err := strconv.Atoi(val); err == nil {
 			c.Resolver.DSPyTimeoutSeconds = i
 		}
-	}
-	// SMARTHOME_INFLUXDB_TOKEN
-	if val, ok := os.LookupEnv("SMARTHOME_INFLUXDB_TOKEN"); ok {
-		c.Influxdb.Token = val
-	}
-	// SMARTHOME_INFLUXDB_URL
-	if val, ok := os.LookupEnv("SMARTHOME_INFLUXDB_URL"); ok {
-		c.Influxdb.URL = val
-	}
-	// SMARTHOME_INFLUXDB_BUCKET
-	if val, ok := os.LookupEnv("SMARTHOME_INFLUXDB_BUCKET"); ok {
-		c.Influxdb.Bucket = val
-	}
-	// SMARTHOME_INFLUXDB_ORG
-	if val, ok := os.LookupEnv("SMARTHOME_INFLUXDB_ORG"); ok {
-		c.Influxdb.Org = val
-	}
-	// SMARTHOME_INFLUXDB_MEASUREMENT
-	if val, ok := os.LookupEnv("SMARTHOME_INFLUXDB_MEASUREMENT"); ok {
-		c.Influxdb.Measurement = val
 	}
 }
 
